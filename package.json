@@ -11,9 +11,6 @@
       "import": "./dist/esm/index.js"
     }
   },
-  "directories": {
-    "src": "src"
-  },
   "files": [
     "dist/",
     "README.md",
@@ -24,8 +21,8 @@
     "build:esm": "tsc",
     "build:standalone": "esbuild src/index.ts --bundle --format=iife --target=es2022 --outfile=dist/standalone/virtual-table.js",
     "build": "npm run typecheck && npm run build:esm && npm run build:standalone",
-    "do publish test": "npm publish --dry-run",
-    "do publish": "npm publish"
+    "do publish:test": "npm publish --dry-run",
+    "do publish:release": "npm publish"
   },
   "repository": {
     "type": "git",
@@ -33,7 +30,12 @@
   },
   "keywords": [
     "javascript",
-    "web-components"
+    "typescript",
+    "web-components",
+    "web-component",
+    "virtual-table",
+    "virtual-scrolling",
+    "custom-elements"  
   ],
   "author": "Uwe Riegel",
   "license": "MIT",
