@@ -2,7 +2,7 @@
   "name": "virtual-table-component",
   "version": "4.0.0",
   "type": "module",
-  "description": "A virtual table web component",
+  "description": "A lightweight virtual scrolling table Web Component with TypeScript support",
   "main": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
   "exports": {
