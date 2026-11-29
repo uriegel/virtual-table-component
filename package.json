@@ -1,14 +1,29 @@
 {
   "name": "virtual-table-component",
-  "version": "4.0.0-beta",
+  "version": "4.0.0",
   "type": "module",
   "description": "A virtual table web component",
-  "main": "src/index.js",
-  "module": "src/index.js",
+  "main": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js"
+    }
+  },
   "directories": {
     "src": "src"
   },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build:esm": "tsc",
+    "build:standalone": "esbuild src/index.ts --bundle --format=iife --target=es2022 --outfile=dist/standalone/virtual-table.js",
+    "build": "npm run typecheck && npm run build:esm && npm run build:standalone",
     "do publish test": "npm publish --dry-run",
     "do publish": "npm publish"
   },
@@ -25,5 +40,9 @@
   "bugs": {
     "url": "https://github.com/uriegel/virtual-table-component/issues"
   },
-  "homepage": "https://github.com/uriegel/virtual-table-component#readme"
+  "homepage": "https://github.com/uriegel/virtual-table-component#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
 }

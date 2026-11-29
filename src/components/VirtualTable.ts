@@ -1,20 +1,43 @@
 import './Scrollbar.js'
-import { ColumnsHeader } from "./ColumnsHeader.js"
+import type { Scrollbar } from './Scrollbar.js'
+import { ColumnsHeader, Column } from './ColumnsHeader.js'
 
 // TODO scrollbar page up/down
 // TODO Styling with color filters
 // TODO Styling columns
 
-export class VirtualTable extends HTMLElement {
+export interface SortOptions {
+    index: number
+    subColumn?: boolean
+    descending: boolean
+}
+
+export type SortCallback = (options: SortOptions) => void
+export type ColumnWidthChangeCallback = (widths: number[]) => void
+
+export class VirtualTable<T = unknown> extends HTMLElement {
     #offset = 0
     #currentPosition = 0
+    
+    private itemHeight = 0
+    private visualItemsCount = 0
+    private items: T[] = []
+
+    private shadow!: ShadowRoot
+    private root!: HTMLDivElement
+    private table!: HTMLTableElement
+    private tableHead!: HTMLTableSectionElement
+    private tableHeadRow!: HTMLTableRowElement
+    private tableBody!: HTMLTableSectionElement
+
+    private columnsHeader!: ColumnsHeader
+    private scrollbar!: Scrollbar
+
+    onSort?: SortCallback
+    onColumnWidthChange?: ColumnWidthChangeCallback
 
     constructor() {
         super()
-        this.itemHeight = 0
-        this.currentPosition = 0
-        this.visualItemsCount = 0
-        this.items = []
 
         const style = document.createElement("style")
         document.head.appendChild(style)
@@ -59,12 +82,12 @@ export class VirtualTable extends HTMLElement {
         return this.#currentPosition
     }
 
-    set currentPosition(val) {
+    set currentPosition(val: number) {
         this.#currentPosition = val
         this.onPositionChanged()
     }
 
-    set offset(val) {
+    set offset(val: number) {
         if (this.#offset != val)
             this.scrollbar.scrollPosition = val
         this.#offset = val
@@ -84,7 +107,7 @@ export class VirtualTable extends HTMLElement {
         this.table = document.createElement("table")
         this.tableHead = document.createElement("thead")
         this.tableHeadRow = document.createElement("tr")
-        this.columnsHeader = new ColumnsHeader(this.tableHeadRow, evt => this.onSort(evt), evt => this.onColumnWidthChange(evt))
+        this.columnsHeader = new ColumnsHeader(this.tableHeadRow, evt => this.onSort?.(evt), evt => this.onColumnWidthChange?.(evt))
         this.tableHead.appendChild(this.tableHeadRow)
         this.table.appendChild(this.tableHead)
         this.tableBody = document.createElement("tbody")
@@ -92,7 +115,7 @@ export class VirtualTable extends HTMLElement {
         this.tableBody.addEventListener("dblclick", () => this.onSelected())
         this.table.appendChild(this.tableBody)
         this.root.appendChild(this.table)
-        this.scrollbar = document.createElement("scroll-bar")
+        this.scrollbar = document.createElement("scroll-bar") as Scrollbar
         this.scrollbar.addEventListener("scrollbar-scrolled", evt => this.onScrolled(evt))
         this.root.appendChild(this.scrollbar)
         this.shadow.appendChild(this.root)
@@ -209,31 +232,34 @@ export class VirtualTable extends HTMLElement {
         this.shadow.appendChild(style)
     }
 
-    setColumns(columns) {
+    setColumns(columns: Column[]) {
         this.columnsHeader.setColumns(columns)
         this.scrollbar.setHeightOffset(this.tableHeadRow.clientHeight)
     }
 
-    setColumnWidths(widths) {
+    setColumnWidths(widths: number[]) {
         this.columnsHeader.setWidths(widths)
     }
 
-    setOnSort(cb) {
+    setOnSort(cb: SortCallback) {
         this.onSort = cb
     }
 
-    setOnColumnWidthChange(cb) {
+    setOnColumnWidthChange(cb: ColumnWidthChangeCallback) {
         this.onColumnWidthChange = cb
     }
 
-    setItems(items, dontResetPosition) {
+    setItems(items: T[], dontResetPosition = false) {
         this.#currentPosition = 0
         if (!dontResetPosition)
             this.onPositionChanged()
+
         this.offset = 0
         this.items = items
+
         if (this.itemHeight == 0)
             this.measure()
+
         this.scrollbar.setCount(this.items.length)
 
         while (this.tableBody.lastElementChild)
@@ -251,10 +277,12 @@ export class VirtualTable extends HTMLElement {
 
     getItems() { return this.items }
 
-    setPosition(newPos) {
+    setPosition(newPos: number) {
         const up = newPos < this.currentPosition
+
         newPos = up ? Math.max(newPos, 0) : Math.min(newPos, this.items.length - 1)
-        const delta = this.scrollIntoView(newPos, up)
+
+        const delta = this.scrollToPosition(newPos, up)
         const elements = Array.from(this.tableBody.children)
         const element = elements[this.currentPosition - this.offset]
         if (element)
@@ -268,7 +296,7 @@ export class VirtualTable extends HTMLElement {
         return this.currentPosition
     }
 
-    async setStylesheet(cssUrl) {
+    async setStylesheet(cssUrl: string) {
         const res = await fetch(cssUrl)
         const cssText = await res.text()
         // Create style element
@@ -279,11 +307,11 @@ export class VirtualTable extends HTMLElement {
     }
 
     refresh() {
-        const elements = Array.from(this.tableBody.children)
+        const elements = Array.from(this.tableBody.children) as HTMLTableRowElement[]
         elements.forEach((element, idx) => this.renderRowItem(element, this.items[this.offset + idx]))
     }
 
-    measure() {
+    private measure() {
         var tr = this.createRowItem()
         this.measureRowItem(tr)
         this.tableBody.appendChild(tr)
@@ -292,29 +320,30 @@ export class VirtualTable extends HTMLElement {
         this.scrollbar.setDisplayCount(this.visualItemsCount)
     }
 
-    getVisualItems() {
+    private getVisualItems() {
         return Math.floor((this.root.clientHeight - this.tableHead.clientHeight) / this.itemHeight)
     }
 
-    scrollToOffset() {
-        const elements = Array.from(this.tableBody.children)
+    private scrollToOffset() {
+        const elements = Array.from(this.tableBody.children) as HTMLTableRowElement[]
         elements.forEach((element, idx) => {
             this.checkCurrentItem(element, this.offset + idx)
             this.renderRowItem(element, this.items[this.offset + idx])
         })
     }
 
-    createRowItem() {
-        const event = new CustomEvent('create-rowitem', {
+    private createRowItem(): HTMLTableRowElement {
+        const event = new CustomEvent<{ tr: HTMLTableRowElement | null }>('create-rowitem', {
             bubbles: false,
             cancelable: false,
             detail: { tr: null }
         })
         this.dispatchEvent(event)
-        return event.detail.tr
+
+        return event.detail.tr!
     }
 
-    measureRowItem(tr) {
+    private measureRowItem(tr: HTMLTableRowElement) {
         const event = new CustomEvent('measure-rowitem', {
             bubbles: false,
             cancelable: false,
@@ -323,7 +352,7 @@ export class VirtualTable extends HTMLElement {
         this.dispatchEvent(event)
     }
 
-    renderRowItem(tr, item) {
+    private renderRowItem(tr: HTMLTableRowElement, item: T) {
         if (item) {
             tr.style.setProperty('display', "")
             const event = new CustomEvent('render-rowitem', {
@@ -332,6 +361,7 @@ export class VirtualTable extends HTMLElement {
                 detail: { tr, item }
             })
             this.dispatchEvent(event)
+
             const tds = Array.from(tr.children)
             tds.forEach((td, idx) => {
                 if (this.columnsHeader.isRightAligned(idx))
@@ -344,12 +374,14 @@ export class VirtualTable extends HTMLElement {
             tr.style.setProperty('display', 'none')
     }
 
-    scroll(up) {
+    private scrollRows(up: boolean) {
         if (!up) {
             if (this.offset + this.visualItemsCount >= this.items.length)
                 return
+
             this.offset++
-            const recycled = this.tableBody.firstElementChild
+
+            const recycled = this.tableBody.firstElementChild as HTMLTableRowElement
             recycled.remove()
 
             this.checkCurrentItem(recycled, this.offset + this.visualItemsCount)
@@ -358,26 +390,32 @@ export class VirtualTable extends HTMLElement {
         } else {
             if (this.offset <= 0)
                 return
+
             this.offset--
-            const recycled = this.tableBody.lastElementChild
+
+            const recycled = this.tableBody.lastElementChild as HTMLTableRowElement
             recycled.remove()
+
             this.checkCurrentItem(recycled, this.offset)
             this.renderRowItem(recycled, this.items[this.offset])
             this.tableBody.insertBefore(recycled, this.tableBody.firstElementChild)
         }
     }
 
-    onResize() {
+    private onResize() {
         if (this.items.length == 0)
             return
+
         const itemsCount = this.visualItemsCount
+
         this.visualItemsCount = this.getVisualItems()
         this.scrollbar.setDisplayCount(this.visualItemsCount)
+
         const elements = Array.from(this.tableBody.children)
         var tooMuch = elements.length - this.visualItemsCount - 1
         if (tooMuch > 0) {
             for (let i = 0; i < tooMuch; i++) {
-                const recycled = this.tableBody.lastElementChild
+                const recycled = this.tableBody.lastElementChild as HTMLTableRowElement
                 recycled.remove()
             }
         } else if (tooMuch < 0) {
@@ -390,7 +428,7 @@ export class VirtualTable extends HTMLElement {
         this.setPosition(this.currentPosition)
     }
 
-    onKeyDown(evt) {
+    private onKeyDown(evt: KeyboardEvent) {
         if (evt.key == "ArrowDown") {
             evt.preventDefault()
             evt.stopPropagation()
@@ -432,7 +470,7 @@ export class VirtualTable extends HTMLElement {
         }
     }
 
-    onMouseDown(evt) {
+    private onMouseDown(evt: MouseEvent) {
         const rect = this.table.getBoundingClientRect()
         const y = evt.clientY - rect.top
         const index = Math.floor((y - this.tableHead.clientHeight) / this.itemHeight)
@@ -446,23 +484,25 @@ export class VirtualTable extends HTMLElement {
         this.currentPosition = index + this.offset
     }
 
-    onWheel(evt) {
+    private onWheel(evt: WheelEvent) {
         const delta = evt.deltaY / Math.abs(evt.deltaY) * 3
         if (this.items.length > this.visualItemsCount && !Number.isNaN(delta)) {
-            this.scroll(delta < 0)
-            this.scroll(delta < 0)
-            this.scroll(delta < 0)
+            this.scrollRows(delta < 0)
+            this.scrollRows(delta < 0)
+            this.scrollRows(delta < 0)
         }
     }
 
-    onScrolled(evt) {
-        const scroll = this.offset != evt.detail.pos
-        this.offset = evt.detail.pos
+    private onScrolled(evt: Event) {
+        const pos = (evt as CustomEvent<{ pos: number }>).detail.pos
+
+        const scroll = this.offset != pos
+        this.offset = pos
         if (scroll)
             this.scrollToOffset()
     }
 
-    onPositionChanged() {
+    private onPositionChanged() {
         if (this.currentPosition == Infinity || this.currentPosition < 0)
             return
         const event = new CustomEvent('position-changed', {
@@ -473,7 +513,7 @@ export class VirtualTable extends HTMLElement {
         this.dispatchEvent(event)
     }
 
-    onSelected() {
+    private onSelected() {
         if (this.currentPosition == Infinity || this.currentPosition < 0)
             return
         const event = new CustomEvent('process-selected', {
@@ -484,14 +524,14 @@ export class VirtualTable extends HTMLElement {
         this.dispatchEvent(event)
     }
 
-    scrollIntoView(newPos, up) {
+    private scrollToPosition(newPos: number, up: boolean) {
 
         const scrollDown = () => {
             const offset = newPos - this.offset - this.visualItemsCount + 1
             if (offset >= 0) {
                 const elements = Array.from(this.tableBody.children)
                 for (let i = 0; i < offset; i++) {
-                    const recycled = this.tableBody.firstElementChild
+                    const recycled = this.tableBody.firstElementChild as HTMLTableRowElement
                     recycled.remove()
                     recycled.classList.remove("isCurrent")
                     this.renderRowItem(recycled, this.items[this.offset + this.visualItemsCount + 1 + i])
@@ -510,7 +550,7 @@ export class VirtualTable extends HTMLElement {
                 const elements = Array.from(this.tableBody.children)
                 if (newPos >= 0) {
                     for (let i = 0; i < -offset; i++) {
-                        const recycled = this.tableBody.lastElementChild
+                        const recycled = this.tableBody.lastElementChild as HTMLTableRowElement
                         recycled.remove()
                         recycled.classList.remove("isCurrent")
                         this.renderRowItem(recycled, this.items[this.offset - 1 - i])
@@ -539,14 +579,14 @@ export class VirtualTable extends HTMLElement {
         return 0
     }
 
-    checkCurrentItem(element, idx) {
+    private checkCurrentItem(element: HTMLTableRowElement, idx: number) {
         if (idx == this.currentPosition)
             element.classList.add("isCurrent")
         else
             element.classList.remove("isCurrent")
     }
 
-    createItem(item, idx) {
+    private createItem(item: T, idx: number) {
         const tr = this.createRowItem()
         this.checkCurrentItem(tr, idx)
         this.renderRowItem(tr, item)

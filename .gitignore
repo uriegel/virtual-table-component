@@ -1,3 +1,5 @@
 test/bin/Debug/
 test/obj/
-
+node_modules/
+dist
+virtual-table-component-*.tgz

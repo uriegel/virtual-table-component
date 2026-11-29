@@ -4,12 +4,14 @@ export class Scrollbar extends HTMLElement {
     #scrollbarGripTop = 0
     #scrollPosition = 0
 
+    count = 0
+    displayCount = 0
+    range = 1
+    gripHeight = 0
+    grip!: HTMLDivElement
+
     constructor() {
         super()
-        this.count = 0
-        this.displayCount = 0
-        this.range = 1
-        this.gripHeight = 0
         this.scrollPosition = 0
     }
     
@@ -17,6 +19,7 @@ export class Scrollbar extends HTMLElement {
         this.id = "scrollbar"
         this.grip = document.createElement("div")
         this.grip.id = "grip"
+
         this.addEventListener("mousedown", evt => this.onPageMouseDown(evt))
         this.grip.addEventListener("mousedown", evt => this.onGripMouseDown(evt))
         this.appendChild(this.grip)
@@ -63,44 +66,55 @@ export class Scrollbar extends HTMLElement {
         this.appendChild(style)        
     }
 
-    get scrollbarGripTop() { return this.#scrollbarGripTop }
-    set scrollbarGripTop(val) {
+    get scrollbarGripTop(): number {
+        return this.#scrollbarGripTop
+    }
+    set scrollbarGripTop(val: number) {
         this.#scrollbarGripTop = val
         this.grip?.style.setProperty('top', `${val}px`)
     }
 
-    get scrollPosition() { return this.#scrollPosition }
-    set scrollPosition(val) {
+    get scrollPosition(): number {
+        return this.#scrollPosition
+    }
+    set scrollPosition(val: number) {
         this.#scrollPosition = val
         this.scrollbarGripTop = this.getScrollbarGripTop()  
     }
 
-    setHeightOffset(headerHeight) {
-        this.style.setProperty('height', `calc(100% - ${headerHeight}px)`);
+    setHeightOffset(headerHeight: number) {
+        this.style.setProperty('height', `calc(100% - ${headerHeight}px)`)
     }
 
-    onPageMouseDown(evt) {
+    onPageMouseDown(evt: MouseEvent) {
         evt.preventDefault()
         evt.stopPropagation()
+        
         const action = () => {
             let newPosition = this.#scrollPosition
+        
             if (evt.offsetY <= this.scrollbarGripTop) {
                 if (evt.offsetY < this.scrollbarGripTop)
                     newPosition -= this.displayCount
+                
                 this.scrollPosition = Math.max(newPosition, 0)
                 this.emitScrollPosition(this.scrollPosition)
             } else {
                 if (evt.offsetY > this.scrollbarGripTop + this.gripHeight)
                     newPosition += this.displayCount
+                
                 this.scrollPosition = Math.min(this.range - 1, newPosition)
                 this.emitScrollPosition(this.scrollPosition)
             }
         }        
         
-        const mouseRepeat = action => {
+        const mouseRepeat = (action: () => void) => {
             action()
-            let interval = 0
+
+            let interval: ReturnType<typeof setInterval> | 0 = 0
+            
             const timeout = setTimeout(() => interval = setInterval(() => action(), 50), 600)
+            
             const mouseUp = () => {
                 window.removeEventListener("mouseup", mouseUp)
                 clearTimeout(timeout)
@@ -110,34 +124,38 @@ export class Scrollbar extends HTMLElement {
             window.addEventListener("mouseup", mouseUp)
         }
         
-        mouseRepeat(() => action())
+        mouseRepeat(action)
     }
 
-    onGripMouseDown(evt) {
+    onGripMouseDown(evt: MouseEvent) {
         const pixelRange = this.offsetHeight - this.gripHeight + 1
         const maxPosition = this.count - this.displayCount
         const startPos = evt.y - this.scrollbarGripTop
 
-        const onmove = (evt) => {
+        const onmove = (evt: MouseEvent) => {
             const delta = evt.y - startPos
+            
             if (pixelRange) {
                 const factor = Math.min(1, (Math.max(0, delta * 1.0 / pixelRange)))
                 this.emitScrollPosition(Math.floor(factor * maxPosition))
             }
-			evt.preventDefault()
+			
+            evt.preventDefault()
 			evt.stopPropagation()
-		}
+        }
+        
 		const onup = () => {
 			window.removeEventListener('mousemove', onmove, true)
 			window.removeEventListener('mouseup', onup, true)
-		}
+        }
+        
 		window.addEventListener('mousemove', onmove, true)
 		window.addEventListener('mouseup', onup, true)
 
 		evt.stopPropagation()        
     }
 
-    emitScrollPosition(pos) {
+    emitScrollPosition(pos: number) {
         const event = new CustomEvent('scrollbar-scrolled', {
             bubbles: false,
             cancelable: false,
@@ -146,14 +164,14 @@ export class Scrollbar extends HTMLElement {
         this.dispatchEvent(event)
     }
 
-    setCount(val) {
+    setCount(val: number) {
         this.count = val
         this.range = this.setRange()
         this.gripHeight = this.getGripHeight()
         this.scrollbarGripTop = this.getScrollbarGripTop()
     }
 
-    setDisplayCount(val) {
+    setDisplayCount(val: number) {
         this.displayCount = val
         this.range = this.setRange()
         this.gripHeight = this.getGripHeight()
@@ -171,10 +189,15 @@ export class Scrollbar extends HTMLElement {
     } 
 
     getGripHeight() {
-        const height = Math.max(this.offsetHeight * (this.displayCount / this.count || 1), minScrollbarGripSize)
+        const height = Math.max(
+            this.offsetHeight * (this.displayCount / this.count || 1),
+            minScrollbarGripSize
+        )
+        
         this.grip.style.setProperty('height', `${height}px`)
         return height
     }
+    
     getScrollbarGripTop() {
         return (this.offsetHeight - this.gripHeight) * (this.scrollPosition / this.range) 
     } 
