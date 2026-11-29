@@ -236,7 +236,7 @@ export class ColumnsHeader {
                     if (this.subColumn)
                         (firstChild.lastElementChild as HTMLElement).classList.remove(this.sortDescending ? "sortDescending" : "sortAscending")
                     else
-                        (firstChild.lastElementChild as HTMLElement).classList.remove(this.sortDescending ? "sortDescending" : "sortAscending")
+                        (firstChild.firstChild as HTMLElement).classList.remove(this.sortDescending ? "sortDescending" : "sortAscending")
                 }
             }
 

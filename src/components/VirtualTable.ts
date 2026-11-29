@@ -1,6 +1,7 @@
 import './Scrollbar.js'
 import type { Scrollbar } from './Scrollbar.js'
-import { ColumnsHeader, Column } from './ColumnsHeader.js'
+import { ColumnsHeader, type Column } from './ColumnsHeader.js'
+import { PositionChangedEventDetail, ProcessSelectedEventDetail, type CreateRowItemEventDetail, type MeasureRowItemEventDetail, type RenderRowItemEventDetail } from './Events.js'
 
 // TODO scrollbar page up/down
 // TODO Styling with color filters
@@ -33,8 +34,8 @@ export class VirtualTable<T = unknown> extends HTMLElement {
     private columnsHeader!: ColumnsHeader
     private scrollbar!: Scrollbar
 
-    onSort?: SortCallback
-    onColumnWidthChange?: ColumnWidthChangeCallback
+    private onSort?: SortCallback
+    private onColumnWidthChange?: ColumnWidthChangeCallback
 
     constructor() {
         super()
@@ -232,7 +233,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
         this.shadow.appendChild(style)
     }
 
-    setColumns(columns: Column[]) {
+    setColumns(columns: Column[]): void {
         this.columnsHeader.setColumns(columns)
         this.scrollbar.setHeightOffset(this.tableHeadRow.clientHeight)
     }
@@ -275,7 +276,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
             })
     }
 
-    getItems() { return this.items }
+    getItems(): T[] { return this.items }
 
     setPosition(newPos: number) {
         const up = newPos < this.currentPosition
@@ -292,7 +293,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
         this.currentPosition = newPos
     }
 
-    getPosition() {
+    getPosition(): number {
         return this.currentPosition
     }
 
@@ -333,7 +334,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
     }
 
     private createRowItem(): HTMLTableRowElement {
-        const event = new CustomEvent<{ tr: HTMLTableRowElement | null }>('create-rowitem', {
+        const event = new CustomEvent<CreateRowItemEventDetail>('create-rowitem', {
             bubbles: false,
             cancelable: false,
             detail: { tr: null }
@@ -344,7 +345,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
     }
 
     private measureRowItem(tr: HTMLTableRowElement) {
-        const event = new CustomEvent('measure-rowitem', {
+        const event = new CustomEvent<MeasureRowItemEventDetail>('measure-rowitem', {
             bubbles: false,
             cancelable: false,
             detail: { tr }
@@ -355,7 +356,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
     private renderRowItem(tr: HTMLTableRowElement, item: T) {
         if (item) {
             tr.style.setProperty('display', "")
-            const event = new CustomEvent('render-rowitem', {
+            const event = new CustomEvent<RenderRowItemEventDetail<T>>('render-rowitem', {
                 bubbles: false,
                 cancelable: false,
                 detail: { tr, item }
@@ -505,7 +506,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
     private onPositionChanged() {
         if (this.currentPosition == Infinity || this.currentPosition < 0)
             return
-        const event = new CustomEvent('position-changed', {
+        const event = new CustomEvent<PositionChangedEventDetail>('position-changed', {
             bubbles: false,
             cancelable: false,
             detail: { pos: this.currentPosition }
@@ -516,7 +517,7 @@ export class VirtualTable<T = unknown> extends HTMLElement {
     private onSelected() {
         if (this.currentPosition == Infinity || this.currentPosition < 0)
             return
-        const event = new CustomEvent('process-selected', {
+        const event = new CustomEvent<ProcessSelectedEventDetail>('process-selected', {
             bubbles: false,
             cancelable: false,
             detail: { pos: this.currentPosition }
