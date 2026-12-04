@@ -1,4 +1,4 @@
-import '../src/index.js'
+import '../dist/standalone/virtual-table.js '
 
 const tableView = document.getElementById("virtual-table") 
 tableView.setStylesheet("styles/tableview.css")
@@ -31,9 +31,9 @@ tableView.addEventListener("render-rowitem", evt => {
     if (evt.detail.item.index == 10)
         tr.classList.add("hidden") 
     else
-        tr.classList.remove("hidden") 
+        tr.classList.remove("hidden")   
     const number = evt.detail.item.name.slice(-1)
-    const img = tr.querySelector('#img')
+    const img = tr.querySelector('#img')        
     img.src = `image/icon${number}`
     const sp = tr.querySelector('#text')
     sp.textContent = evt.detail.item.name
